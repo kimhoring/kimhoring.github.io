@@ -736,6 +736,7 @@ function renderMonitor() {
       ${ev.severity === 'critical' && !ev.acked ? '<button class="btn btn-xs" data-evack>확인</button>' : ''}
     </div>`).join('') || '<div class="hint">이벤트 없음</div>';
   $('simWorkersBtn').textContent = PRJ.sims.length ? `🧪 가상 인원 종료 (${PRJ.sims.length})` : '🧪 가상 인원 투입';
+  $('simIntrudeBtn').hidden = !PRJ.sims.some(sm => sm.role === 'worker');
   const PK = { assembly: ['🟢', '대피 장소', '#10b981'], dest: ['📍', '목적지', '#8b5cf6'], ref: ['📡', '기준점', '#38bdf8'] };
   $('placeList').innerHTML = PRJ.places.length ? PRJ.places.map(pl => { const k = PK[pl.kind] || PK.dest; return `<div class="list-item" style="--c:${k[2]}" data-place="${esc(pl.id)}">
       <span>${k[0]} ${esc(pl.name)} <span class="label-sm">${k[1]}</span></span>
@@ -1128,6 +1129,34 @@ function finishDimCheck(a, b) {
 //  가상 인원 (시연용) — 실제 휴대폰과 같은 WebSocket 경로로 보고
 // ═══════════════════════════════════════════════
 
+// 2026-11-30 가상 인원은 위험 구역을 피해 다닌다 (사용자: 「너무 자유롭게 움직임 — 작업 반경 안 위험 경로로 다니지 않게」)
+//  위험 구역(위험도 70 이상) + 둘레 2 m 를 막은 격자에서 길을 찾고(A*), 「주의」 구역(크레인 선회 범위 등)은 돌아갈 수 있으면 돌아간다.
+//  위험 구역이 새로 생겨 그 안에 있게 되면 가장 가까운 안전한 칸으로 나간다.
+//  위험 진입 경보를 보여 주고 싶으면 「⚠️ 한 명 위험 구역으로」(시연) — 그 한 명만 일부러 들어갔다가 나온다.
+const SIM_AVOID = SAFETY.DANGER_R;
+const SIM_BUFFER_M = 2;      // 설계값: 위험 구역에서 떨어져 걷는 거리
+const SIM_CAUTION_W = 0.03;  // 길 찾기에서 「주의」 칸의 비용 (위험도 40 → 2.2배 먼 길로 침)
+const SIM_NAMES = ['김철수', '이영희', '박민수', '최지훈', '정수아'];
+const SimNav = { grid: null, field: null, at: 0 };
+function simGrid() {
+  const field = getRiskField(), now = Date.now();
+  if (SimNav.grid && (SimNav.field === field || now - SimNav.at < 3000)) return SimNav.grid;
+  const g = buildNavGrid({ ext: docExtent(), contourPolys: getContourPolys(), excluded: new Set(), walkable: S.siteBoundary, fences: S.fences, field, maxCells: 30000 });
+  g.hot = g.risk;                                   // 위험도 그대로(시연용 「위험 구역으로」 목표 찾기)
+  const k = Math.max(1, Math.ceil(SIM_BUFFER_M / g.cs)), danger = new Uint8Array(g.blocked.length);
+  for (let i = 0; i < danger.length; i++) if (g.risk[i] >= SIM_AVOID) danger[i] = 1;
+  for (let r = 0; r < g.rows; r++) for (let c = 0; c < g.cols; c++) {
+    if (!danger[r * g.cols + c]) continue;
+    for (let dr = -k; dr <= k; dr++) for (let dc = -k; dc <= k; dc++) {
+      const rr = r + dr, cc = c + dc;
+      if (rr >= 0 && cc >= 0 && rr < g.rows && cc < g.cols && dr * dr + dc * dc <= k * k) g.blocked[rr * g.cols + cc] = 1;
+    }
+  }
+  SimNav.grid = g; SimNav.field = field; SimNav.at = now;
+  return g;
+}
+const simCell = (g, i) => ({ x: g.ox + (i % g.cols) * g.cs, y: g.oy + ((i / g.cols) | 0) * g.cs });
+
 class SimClient {
   constructor(name, i, role, equipment) {
     const e = docExtent();
@@ -1137,34 +1166,77 @@ class SimClient {
     this.y = m ? m.y : e.minY + e.h * (0.15 + 0.7 * Math.random());
     this.home = { x: this.x, y: this.y };
     this.heading = m ? m.heading || 0 : 0;
-    this.tracker = new SafetyTracker(); this.leg = 0;
+    this.tracker = new SafetyTracker(); this.path = null; this.pi = 0; this.planAt = 0; this.careless = null;
     const q = `id=${this.id}&name=${encodeURIComponent(name)}&role=${role}&sim=1&key=${encodeURIComponent(managerKey())}${equipment ? '&equipment=' + equipment : ''}`;
     this.ws = new WebSocket(wsUrl(`/ws/p/${S.project.id}/client?${q}`));
     this.timer = setInterval(() => this.step(), 1000);
   }
-  pickTarget() {
-    const e = docExtent(), field = getRiskField();
-    this.leg++;
-    if (this.role === 'operator') {   // 장비: 작업 구역 안(원래 위치 ±3 m)에서 조금씩 옮기며 작업 — 위험 구역은 작업 구역에 고정 (2026-11-25)
-      this.target = { x: this.home.x + (Math.random() - 0.5) * 6, y: this.home.y + (Math.random() - 0.5) * 6 };
-    } else if (field.equipments.length && this.leg % 4 === 0) {
-      const eq = field.equipments[Math.floor(Math.random() * field.equipments.length)];
-      this.target = { x: eq.xc + (Math.random() - 0.5) * 6, y: eq.yc + (Math.random() - 0.5) * 6 };
-    } else this.target = { x: e.minX + e.w * (0.08 + 0.84 * Math.random()), y: e.minY + e.h * (0.08 + 0.84 * Math.random()) };
+  marker() { return this.equipment && S.markers.find(mm => mm.id === this.equipment); }
+  /** 근로자: 안전한 칸 가운데 한 곳을 골라, 위험 칸을 피하는 길로 */
+  plan() {
+    const g = simGrid();
+    this.planAt = Date.now(); this.path = null; this.pi = 0;
+    for (let k = 0; k < 60 && !this.path; k++) {
+      const i = (Math.random() * g.blocked.length) | 0;
+      if (g.blocked[i] || (k < 40 && g.hot[i] >= SAFETY.CAUTION_R)) continue;   // 목적지는 되도록 「안전」 칸
+      const t = simCell(g, i);
+      if (Math.hypot(t.x - this.x, t.y - this.y) < 8) continue;
+      const p = gridRoute(g, { x: this.x, y: this.y }, t, SIM_CAUTION_W);
+      if (p && p.length >= 4) { this.path = p; this.pi = 2; }
+    }
+  }
+  /** 시연: 가장 가까운 위험 구역(출입 금지) 안으로 일부러 들어간다 */
+  intrude() {
+    const g = simGrid(), field = getRiskField();
+    let best = null, bd = Infinity;
+    for (let i = 0; i < g.hot.length; i += 3) {
+      if (g.hot[i] < SAFETY.DANGER_R) continue;
+      const c = simCell(g, i), d = Math.hypot(c.x - this.x, c.y - this.y);
+      if (d < bd && field.at(c.x, c.y) >= SAFETY.DANGER_R) { bd = d; best = c; }
+    }
+    if (!best) return false;
+    this.careless = { x: best.x, y: best.y, inside: 0 }; this.path = null;
+    return true;
+  }
+  moveToward(tx, ty, sp) {
+    const dx = tx - this.x, dy = ty - this.y, d = Math.hypot(dx, dy), k = Math.min(1, sp / Math.max(d, 1e-6));
+    this.x += dx * k; this.y += dy * k;
+    if (d > 0.3) this.heading = Math.atan2(dy, dx);
+    return d <= sp;
+  }
+  stepWorker() {
+    const sp = 1.4, field = getRiskField();   // m/s
+    if (this.careless) {   // 시연용 진입 → 5초 머문 뒤 안전한 길로 나감
+      const c = this.careless;
+      if (this.moveToward(c.x, c.y, sp) || field.at(this.x, this.y) >= SAFETY.DANGER_R) c.inside++;
+      if (c.inside >= 5) { this.careless = null; this.plan(); }
+      return;
+    }
+    if (!this.path || this.pi >= this.path.length || Date.now() - this.planAt > 20000) this.plan();
+    if (!this.path) return;
+    const tx = this.path[this.pi], ty = this.path[this.pi + 1];
+    const here = field.at(this.x, this.y), k = Math.min(1, sp / Math.max(Math.hypot(tx - this.x, ty - this.y), 1e-6));
+    const nx = this.x + (tx - this.x) * k, ny = this.y + (ty - this.y) * k;
+    // 가던 길에 위험 구역이 새로 생겼으면(크레인 인양 구간 지정 등) 멈추고 다시 길을 찾는다 — 이미 안이면 나가는 쪽은 허용
+    if (here < SIM_AVOID && field.at(nx, ny) >= SIM_AVOID) { SimNav.grid = null; this.plan(); return; }
+    if (this.moveToward(tx, ty, sp)) this.pi += 2;
+  }
+  stepOperator() {
+    // 장비 운전원: 장비에 타서 「작업」. 굴착기는 작업 구역 안(배치 위치 ±3 m)에서 조금씩, 크레인·펌프카·항타기는 아웃트리거로 고정
+    const m = this.marker();
+    if (m && m.type === 'excavator') {
+      if (!this.target || Math.hypot(this.target.x - this.x, this.target.y - this.y) < 0.5) this.target = { x: this.home.x + (Math.random() - 0.5) * 6, y: this.home.y + (Math.random() - 0.5) * 6 };
+      this.moveToward(this.target.x, this.target.y, 0.8);
+    } else { this.x = this.home.x; this.y = this.home.y; this.heading = m ? m.heading || 0 : this.heading; }
   }
   step() {
-    if (!this.target || Math.hypot(this.target.x - this.x, this.target.y - this.y) < 1) this.pickTarget();
-    const sp = this.role === 'operator' ? 0.8 : 1.4;   // m/s
-    const dx = this.target.x - this.x, dy = this.target.y - this.y, d = Math.hypot(dx, dy), k = Math.min(1, sp / d);
-    this.x += dx * k + (Math.random() - 0.5) * 0.3; this.y += dy * k + (Math.random() - 0.5) * 0.3;
-    if (d > 0.5) this.heading = Math.atan2(dy, dx);
+    if (this.role === 'operator') this.stepOperator(); else this.stepWorker();
     const F = getFrame(), ll = F ? F.toLatLon(this.x, this.y) : {};
-    const msg = { type: 'pos', x: this.x, y: this.y, lat: ll.lat ?? null, lon: ll.lon ?? null, sigma: 0.5, speed: sp };
+    const msg = { type: 'pos', x: this.x, y: this.y, lat: ll.lat ?? null, lon: ll.lon ?? null, sigma: 0.5, speed: this.role === 'operator' ? 0.8 : 1.4 };
     if (this.role === 'operator') {
       msg.heading = headingToBearing(this.heading);
-      // 내 장비 위험 반경 안에 있는 작업자
-      const m = S.markers.find(mm => mm.id === this.equipment);
-      if (m) {
+      const m = this.marker();
+      if (m) {   // 내 장비 위험 구역 안에 있는 작업자
         const eq = createEquipment({ ...m, x: this.x, y: this.y, heading: this.heading, _plan: { x: m.x, y: m.y }, _liveState: 'work' }, S.siteEnvironment);
         msg.op_state = 'work';
         msg.intrusions = [...PRJ.clients.values()].filter(c => !isDriving(c) && c.online !== false && c.x != null && ['full', 'red', 'orange'].includes(eq.zoneAt(c.x, c.y))).map(c => c.id);
@@ -1173,7 +1245,6 @@ class SimClient {
     } else {
       const a = assessSafety(getRiskField(), this.x, this.y, 0.5);
       this.tracker.update(a.level);
-      if (this.tracker.level === 'danger' && !this.leaving) { this.leaving = true; setTimeout(() => { this.pickTarget(); this.leaving = false; }, 4000); }
       Object.assign(msg, { risk: a.risk, level: this.tracker.level, nearest_m: a.nearestDangerM, source: a.source });
     }
     if (this.ws.readyState === 1) this.ws.send(JSON.stringify(msg));
@@ -1181,17 +1252,24 @@ class SimClient {
   stop() { clearInterval(this.timer); try { this.ws.close(); } catch (e) { /* noop */ } monSend({ type: 'remove', id: this.id }); }
 }
 
-function stopSims() { PRJ.sims.forEach(s => s.stop()); PRJ.sims = []; S.live = {}; invalidateRisk(); renderMonitor(); }
+function stopSims() { PRJ.sims.forEach(s => s.stop()); PRJ.sims = []; S.live = {}; SimNav.grid = null; invalidateRisk(); renderMonitor(); }
 
 $('simWorkersBtn').addEventListener('click', async () => {
   if (PRJ.sims.length) { stopSims(); requestRender(); return; }
   if (!S.project.id || !managerKey()) { toast('가상 인원은 서버 프로젝트에서 실행됩니다. 「새 프로젝트」를 서버에 만드세요 (샘플 현장도 가능).', 'warn', { duration: 6000 }); return; }
   if (!PRJ.connected) { monConnect(); toast('서버에 연결 중입니다. 잠시 후 다시 누르세요.', 'info'); return; }
-  const movable = S.markers.find(m => m.isEquipment && ['excavator', 'mobileCrane', 'concretePumpCar'].includes(m.type));
-  PRJ.sims = ['가상 A', '가상 B', '가상 C'].map((n, i) => new SimClient(n, i, 'worker'));
-  if (movable) PRJ.sims.push(new SimClient(`가상 운전원 (${movable.label})`, 0, 'operator', movable.id));
-  toast(`가상 작업자 3명${movable ? `과 ${movable.label} 운전원 1명` : ''}이 투입되었습니다.\n작업 중인 장비는 움직여도 위험 반경이 작업 구역에 고정됩니다.`, 'info', { duration: 6000 });
+  // 2026-11-30 장비마다 가상 운전원 1명 (시연용) + 근로자 5명
+  const eqs = S.markers.filter(m => m.isEquipment && EQUIPMENT_TYPES[m.type]);
+  SimNav.grid = null;
+  PRJ.sims = SIM_NAMES.map((n, i) => new SimClient(n, i, 'worker'));
+  eqs.forEach((m, i) => PRJ.sims.push(new SimClient(`${m.label} 운전원`, i, 'operator', m.id)));
+  toast(`가상 근로자 ${SIM_NAMES.length}명과 장비 운전원 ${eqs.length}명(장비마다 1명)이 투입되었습니다.\n근로자는 위험 구역을 피해 다닙니다. 경보를 보여 주려면 「⚠️ 한 명 위험 구역으로」.`, 'info', { duration: 7000 });
   renderMonitor();
+});
+$('simIntrudeBtn').addEventListener('click', () => {
+  const ws = PRJ.sims.filter(sm => sm.role === 'worker' && !sm.careless).sort(() => Math.random() - 0.5);
+  const s = ws.find(w => w.intrude());
+  toast(s ? `${s.name}(가상)이 일부러 위험 구역에 들어갑니다 — 근로자 · 운전원 · 관리감독자 경보를 확인하세요. 5초 머문 뒤 안전한 길로 나옵니다.` : '들어갈 위험 구역(작업 중인 장비)이 없습니다.', s ? 'info' : 'warn', { duration: 5000 });
 });
 
 // ── 초기화 ──

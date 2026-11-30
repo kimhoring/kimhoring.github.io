@@ -284,10 +284,29 @@ function equipmentInspector(m) {
             <label class="switch"><input type="checkbox" data-mit="${k}" ${m.mitigation && m.mitigation[k] ? 'checked' : ''}><span class="sl"></span></label></div>`;
     }
   }
+  if (m.type === 'mobileCrane' || m.type === 'towerCrane') {
+    // 2026-11-30 인양 구간 — 하물이 지나는 길만 출입 금지로 (모르면 선회 범위 전체 「주의」)
+    const lp = liftPathOf(m);
+    h += `<h4>🎯 인양 구간 (하물이 지나는 길)</h4>
+      <div class="hint" style="margin-bottom:6px">「미리 근로자의 출입을 통제하여 인양 중인 하물이 작업자의 머리 위로 통과하지 않도록」 — 안전보건규칙 제146조①4호.
+      집는 곳 → 놓는 곳을 정하면 그 사이 선회 부채꼴 + 양 끝 낙하 반경만 출입 금지, 정하지 않으면 선회 범위 ${fmt(eq.slewRadius(), 0)} m 전체가 「주의」입니다.</div>
+      ${lp ? `<div class="label-sm" style="margin-bottom:6px">✅ 지정됨 — 집는 곳에서 크레인까지 ${fmt(Math.hypot(lp.from.x - m.x, lp.from.y - m.y), 1)} m · 놓는 곳 ${fmt(Math.hypot(lp.to.x - m.x, lp.to.y - m.y), 1)} m${Math.max(Math.hypot(lp.from.x - m.x, lp.from.y - m.y), Math.hypot(lp.to.x - m.x, lp.to.y - m.y)) > eq.slewRadius() ? ' <b style="color:var(--danger)">⚠ 붐·지브가 닿지 않는 거리</b>' : ''}</div>` : ''}
+      <div class="row-gap"><button class="btn flex1" data-act="setLift">📦 → 🎯 지도에서 지정</button>${lp ? '<button class="btn btn-ghost" data-act="clearLift">지우기</button>' : ''}</div>`;
+  }
+  h += zoneBasisSection(m.type);
   h += opsSection(m);
   h += `<h4>위험도 산출</h4><div id="insFormula">${equipmentFormula(eq)}</div>`;
   h += `<div class="row-gap" style="margin-top:14px"><button class="btn flex1" data-act="duplicate">복제 <kbd>Ctrl+D</kbd></button><button class="btn btn-danger flex1" data-act="deleteSel">삭제 <kbd>Del</kbd></button></div>`;
   return h;
+}
+
+/** 2026-11-30 이 장비의 작업 반경 안 위험 구역과 그 근거 (법령 · 장비 제원 · 설계값을 구분) */
+function zoneBasisSection(type) {
+  const rows = EQUIPMENT_ZONE_BASIS[type];
+  if (!rows) return '';
+  const col = { red: '#ef4444', orange: '#f97316', slew: '#eab308' };
+  return `<h4>⚖️ 작업 중 위험 구역 · 근거</h4><div class="basis">${rows.map(r => `
+    <div class="basis-row"><i style="background:${col[r.zone]}"></i><div><b>${esc(r.what)}</b><span class="label-sm">${esc(r.basis)}</span></div></div>`).join('')}</div>`;
 }
 
 function equipmentFormula(eq) {

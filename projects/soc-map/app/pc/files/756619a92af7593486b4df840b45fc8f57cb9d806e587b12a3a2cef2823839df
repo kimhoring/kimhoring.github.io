@@ -616,7 +616,7 @@ function evaluateOperator() {
   A.intrusions = []; A.near = [];
   for (const w of workers) {
     const z = eq.zoneAt(w.x, w.y), d = Math.hypot(w.x - eq.xc, w.y - eq.yc);
-    if (z === 'full' || z === 'red' || z === 'orange') { A.intrusions.push({ id: w.id, name: w.name, zone: zoneName[z], d }); continue; }
+    if (z === 'full' || z === 'red' || z === 'orange') { A.intrusions.push({ id: w.id, name: w.name, zone: z === 'red' && !eq.padZone() ? eq.reasonAt(w.x, w.y) : zoneName[z], d }); continue; }   // 2026-11-30 크레인: 「인양 구간」·「상부 선회체」처럼 어디인지
     const t = closingTime(w.x, w.y, w.vx, w.vy, eq.xc, eq.yc, A.est.vx, A.est.vy, R);   // 서로 다가오는 중
     if (d <= R + SAFETY.WARN_M || (t && t.ttc <= TTC.WARN_S)) A.near.push({ id: w.id, name: w.name, d: d - R, ttc: t && t.ttc <= TTC.WARN_S ? Math.round(t.ttc) : null });
   }

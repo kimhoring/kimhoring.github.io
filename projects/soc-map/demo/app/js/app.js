@@ -489,6 +489,16 @@ document.addEventListener('click', e => {
     regularizeSel: () => { if (S.selection && S.selection.kind === 'building') regularizeBuildings([S.selection.idx]); },
     mergeSel: () => { if (S.selection && S.selection.kind === 'building') mergeTouchingBuildings(S.selection.idx); },
     mergeTouching: () => mergeTouchingBuildings(),
+    setLift: () => {   // 2026-11-30 크레인 인양 구간: 집는 곳 → 놓는 곳
+      const m = selectedMarker(); if (!m) return;
+      if (S.mode === '3d') setMode('select');
+      pickOnMap('📦 하물을 집는 곳을 누르세요', a => pickOnMap('🎯 하물을 놓는 곳을 누르세요', b => {
+        m.liftPath = { from: { x: +a.x.toFixed(2), y: +a.y.toFixed(2) }, to: { x: +b.x.toFixed(2), y: +b.y.toFixed(2) } };
+        changed(); renderInspector(); requestRender();
+        toast('인양 구간을 정했습니다. 하물이 지나는 길(선회 부채꼴 + 양 끝 낙하 반경)이 출입 금지입니다.\n휴대폰에는 「현장 공유」 뒤에 반영됩니다.', 'success', { duration: 5000 });
+      }));
+    },
+    clearLift: () => { const m = selectedMarker(); if (!m) return; delete m.liftPath; changed(); renderInspector(); requestRender(); },
     shadowHeight: startShadowMeasure,
     dimCheck: () => startDimCheck(),
     aipickMode: () => setMode('aipick'),

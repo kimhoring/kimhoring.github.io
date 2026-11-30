@@ -197,6 +197,48 @@ function workPadOf(m) {
   const v = m && m.workPad != null && m.workPad !== '' ? +m.workPad : NaN;
   return Number.isFinite(v) ? Math.max(0, Math.min(WORK_PAD_MAX, v)) : (WORK_PAD[m && m.type] || 0);
 }
+/**
+ * 2026-11-30 크레인 작업 반경 안의 위험 구역 (사용자: 「크레인 작업을 시작하면 작업 반경이 설정되고, 그 안의 위험 구역은 법령·객관 지표로」)
+ *  - 인양 구간(집는 곳 → 놓는 곳)을 지정하면 하물이 지나는 길(선회 부채꼴 + 양 끝 낙하 반경) = 출입 금지
+ *      안전보건규칙 제146조①4호 「미리 근로자의 출입을 통제하여 인양 중인 하물이 작업자의 머리 위로 통과하지 않도록 할 것」
+ *      · 제20조 15호다(크레인·이동식 크레인에 매달린 화물이 떨어질 위험 장소 출입 금지)
+ *  - 인양 구간을 모르면 붐이 닿는 선회 범위 전체 = 「주의」(하물이 지나갈 수 있는 곳), 설정한 붐 방향 = 출입 금지
+ *  - 이동식 크레인 상부 선회체(카운터웨이트)·아웃트리거 둘레 = 출입 금지 (끼임·접촉 — 일본 크레인등안전규칙 제74조 「상부 선회체와의 접촉 위험 장소 출입 금지」 준용, 반경은 장비 제원)
+ */
+const SLEW_RISK = 40;        // 설계값: 선회 범위(인양 구간 미지정) = 「주의」(30~69) — 머리 위 하물 주의, 경보음 한 번
+function liftPathOf(m) {
+  const p = m && m.liftPath, ok = (q) => q && Number.isFinite(+q.x) && Number.isFinite(+q.y);
+  return p && ok(p.from) && ok(p.to) ? { from: { x: +p.from.x, y: +p.from.y }, to: { x: +p.to.x, y: +p.to.y } } : null;
+}
+/** 크레인 중심(cx, cy) 기준 인양 구간 → 하물이 지나는 부채꼴 (짧은 쪽으로 선회한다고 봄) */
+function liftCorridor(cx, cy, path, rLoad) {
+  if (!path) return null;
+  const a0 = Math.atan2(path.from.y - cy, path.from.x - cx), a1 = Math.atan2(path.to.y - cy, path.to.x - cx);
+  let da = a1 - a0;
+  while (da > Math.PI) da -= 2 * Math.PI;
+  while (da < -Math.PI) da += 2 * Math.PI;
+  const r0 = Math.hypot(path.from.x - cx, path.from.y - cy), r1 = Math.hypot(path.to.x - cx, path.to.y - cy);
+  return { cx, cy, a0, da, rIn: Math.max(0, Math.min(r0, r1) - rLoad), rOut: Math.max(r0, r1) + rLoad, from: path.from, to: path.to, rLoad };
+}
+function inLiftCorridor(L, x, y) {
+  if (!L) return false;
+  if (Math.hypot(x - L.from.x, y - L.from.y) <= L.rLoad || Math.hypot(x - L.to.x, y - L.to.y) <= L.rLoad) return true;
+  const d = Math.hypot(x - L.cx, y - L.cy);
+  if (d < L.rIn || d > L.rOut) return false;
+  const a = Math.atan2(y - L.cy, x - L.cx);
+  const t = L.da >= 0 ? normalizeAngle(a - L.a0) : normalizeAngle(L.a0 - a);
+  return t <= Math.abs(L.da) + 1e-9;
+}
+function liftShapes(L) {
+  if (!L) return [];
+  const a1 = L.a0 + L.da;
+  return [
+    { type: 'sector', zone: 'red', cx: L.cx, cy: L.cy, r0: L.rIn, r1: L.rOut, startAngle: Math.min(L.a0, a1), endAngle: Math.max(L.a0, a1), lift: true },
+    { type: 'circle', zone: 'red', cx: L.from.x, cy: L.from.y, radius: L.rLoad, lift: true },
+    { type: 'circle', zone: 'red', cx: L.to.x, cy: L.to.y, radius: L.rLoad, lift: true },
+  ];
+}
+
 /** 사람(서버 참여자·휴대폰 peers)이 장비를 운전 중인가 — 운전원이라도 「하차 · 도보」면 일반 근로자로 본다 */
 function isDriving(p) { return !!p && p.role === 'operator' && p.op_state !== 'walk'; }
 /** 운전원 보고(서버 참여자) → 연결된 장비의 자세. 도보면 마지막으로 탔던 자리(서버가 기억한 eq_x·eq_y), 모르면 배치 위치.
@@ -338,6 +380,12 @@ class Equipment {
 
   computeScoreRed() { return 0; }
   computeScoreOrange() { return 0; }
+  /** 선회 범위 「주의」 (크레인, 인양 구간 미지정) */
+  computeScoreSlew() { return 0; }
+  /** 이 지점이 왜 위험한가 — 구역 이름 + 근거 (장비마다) */
+  reasonAt(x, y) {
+    return ({ full: '전면 통제', red: this.fixedZone ? '작업 구역 (출입 금지)' : '위험 반경', orange: '주의 반경', slew: '선회 범위 — 머리 위 하물 주의', normal: '영향권', idle: '장비 본체' })[this.zoneAt(x, y)] || '영향권';
+  }
   /** 작업 중일 때의 영향 반경·구역 모양 (장비마다 다시 정의) */
   workRadius() { return 100; }
   workShapes() { return []; }
@@ -390,6 +438,7 @@ class Equipment {
     if (this.padZone()) return 100;   // 작업 구역 = 출입 금지 (d ≤ 작업 반경 + 여유는 위에서 확인)
     if (this.computeScoreRed(x, y, d) > 0) return 100;
     if (this.computeScoreOrange(x, y, d) > 0) return this.orangeRisk();
+    if (this.computeScoreSlew(x, y, d) > 0) return Math.max(SLEW_RISK, this.normalRisk());
     return this.normalRisk();
   }
 
@@ -407,6 +456,7 @@ class Equipment {
     if (this.padZone()) return 'red';
     if (this.computeScoreRed(x, y, d) > 0) return 'red';
     if (this.computeScoreOrange(x, y, d) > 0) return 'orange';
+    if (this.computeScoreSlew(x, y, d) > 0) return 'slew';
     return 'normal';
   }
 }
@@ -428,6 +478,12 @@ class Excavator extends Equipment {
   workRadius() { return Math.max(this.rMax, this.rBlind); }
   bodyRadius() { return 3; }   // 0.6~1.0㎥급 차체 길이 약 6 m
   reach() { return this.rMax; }
+  reasonAt(x, y) {
+    const z = this.zoneAt(x, y);
+    if (z === 'red' && this.state === 'work') return this.padZone() ? '작업 구역 — 붐·암·버킷 선회 (출입 금지 · 제20조 18호)' : '붐·암·버킷 선회 범위 (출입 금지 · 제20조 18호)';
+    if (z === 'orange' && this.state === 'work') return '후방 사각지대 (제221조의2)';
+    return super.reasonAt(x, y);
+  }
   workShapes() {
     return [
       { type: 'circle', zone: 'red', cx: this.xc, cy: this.yc, radius: this.rMax },
@@ -444,18 +500,40 @@ class MobileCrane extends Equipment {
     this.lBoom = this.params.L_boom ?? 25;
     this.rLoad = this.params.r_load ?? 3;
     this.rOutrigger = this.params.r_outrigger ?? 5;
+    this.rTail = this.params.r_tail ?? 4;
     this.boomEnd = { x: this.xc + this.lBoom * Math.cos(this.heading), y: this.yc + this.lBoom * Math.sin(this.heading) };
+    // 2026-11-30 인양 구간(지정했으면): 하물이 지나는 길 = 출입 금지 (제146조①4호)
+    this.lift = liftCorridor(this.xc, this.yc, liftPathOf(m), this.rLoad);
   }
-  computeScoreRed(x, y) { return pointToSegmentDistance(x, y, this.xc, this.yc, this.boomEnd.x, this.boomEnd.y) <= this.rLoad ? 100 : 0; }
-  computeScoreOrange(x, y, d) { return d <= this.rOutrigger ? this.orangeBase : 0; }
-  workRadius() { return Math.max(this.lBoom + this.rLoad, this.rOutrigger); }
+  /** 상부 선회체(카운터웨이트) · 아웃트리거 둘레 — 끼임·접촉 */
+  slewBodyRadius() { return Math.max(this.rTail, this.rOutrigger); }
+  slewRadius() { return this.lBoom + this.rLoad; }
+  computeScoreRed(x, y, d) {
+    if (d <= this.slewBodyRadius()) return 100;
+    if (this.lift) return inLiftCorridor(this.lift, x, y) ? 100 : 0;
+    return pointToSegmentDistance(x, y, this.xc, this.yc, this.boomEnd.x, this.boomEnd.y) <= this.rLoad ? 100 : 0;
+  }
+  computeScoreSlew(x, y, d) { return !this.lift && d <= this.slewRadius() ? SLEW_RISK : 0; }
+  workRadius() { return Math.max(this.slewRadius(), this.slewBodyRadius(), this.lift ? this.lift.rOut : 0); }
   bodyRadius() { return this.rOutrigger; }
   reach() { return this.lBoom; }
+  reasonAt(x, y) {
+    if (this.state === 'work' && !this.isFullControl()) {
+      const d = Math.hypot(x - this.xc, y - this.yc);
+      if (d <= this.slewBodyRadius()) return '상부 선회체 · 아웃트리거 (끼임 · 접촉 — 출입 금지)';
+      if (this.lift && inLiftCorridor(this.lift, x, y)) return '인양 구간 — 하물이 지나는 길 (출입 금지 · 제146조①4호)';
+      if (this.zoneAt(x, y) === 'red') return '붐 방향 하물 낙하 (출입 금지 · 제20조 15호)';
+    }
+    return super.reasonAt(x, y);
+  }
   workShapes() {
-    return [
-      { type: 'capsule', zone: 'red', x1: this.xc, y1: this.yc, x2: this.boomEnd.x, y2: this.boomEnd.y, radius: this.rLoad },
-      { type: 'circle', zone: 'orange', cx: this.xc, cy: this.yc, radius: this.rOutrigger },
-    ];
+    const out = [];
+    if (!this.lift) out.push({ type: 'circle', zone: 'slew', cx: this.xc, cy: this.yc, radius: this.slewRadius() });
+    else out.push({ type: 'circle', zone: 'slewLine', cx: this.xc, cy: this.yc, radius: this.slewRadius() });
+    out.push(...(this.lift ? liftShapes(this.lift)
+      : [{ type: 'capsule', zone: 'red', x1: this.xc, y1: this.yc, x2: this.boomEnd.x, y2: this.boomEnd.y, radius: this.rLoad }]));
+    out.push({ type: 'circle', zone: 'red', cx: this.xc, cy: this.yc, radius: this.slewBodyRadius() });
+    return out;
   }
 }
 
@@ -471,20 +549,37 @@ class TowerCrane extends Equipment {
     const c = Math.cos(this.heading), s = Math.sin(this.heading);
     this.load = { x: this.xc + this.dTrolley * c, y: this.yc + this.dTrolley * s };
     this.jibEnd = { x: this.xc + this.lJib * c, y: this.yc + this.lJib * s };
+    this.lift = liftCorridor(this.xc, this.yc, liftPathOf(m), this.rLoad);   // 2026-11-30 인양 구간 (제146조①4호)
   }
+  slewRadius() { return this.lJib + this.rLoad; }
   computeScoreRed(x, y, d) {
     if (d <= this.rMast) return 100;
+    if (this.lift) return inLiftCorridor(this.lift, x, y) ? 100 : 0;
     return Math.hypot(x - this.load.x, y - this.load.y) <= this.rLoad ? 100 : 0;
   }
-  computeScoreOrange(x, y) { return pointToSegmentDistance(x, y, this.xc, this.yc, this.jibEnd.x, this.jibEnd.y) <= this.rShadow ? this.orangeBase : 0; }
-  workRadius() { return Math.max(this.lJib + this.rShadow, this.dTrolley + this.rLoad, this.rMast); }
+  computeScoreOrange(x, y) { return !this.lift && pointToSegmentDistance(x, y, this.xc, this.yc, this.jibEnd.x, this.jibEnd.y) <= this.rShadow ? this.orangeBase : 0; }
+  computeScoreSlew(x, y, d) { return !this.lift && d <= this.slewRadius() ? SLEW_RISK : 0; }
+  workRadius() { return Math.max(this.lJib + this.rShadow, this.slewRadius(), this.dTrolley + this.rLoad, this.rMast, this.lift ? this.lift.rOut : 0); }
   bodyRadius() { return Math.max(this.rMast, 2); }
+  reasonAt(x, y) {
+    if (this.state === 'work' && !this.isFullControl()) {
+      const d = Math.hypot(x - this.xc, y - this.yc);
+      if (d <= this.rMast) return '마스트 기초 (출입 금지)';
+      if (this.lift && inLiftCorridor(this.lift, x, y)) return '인양 구간 — 하물이 지나는 길 (출입 금지 · 제146조①4호)';
+      const z = this.zoneAt(x, y);
+      if (z === 'red') return '하물 아래 (출입 금지 · 제20조 15호)';
+      if (z === 'orange') return '지브 아래 — 낙하물';
+    }
+    return super.reasonAt(x, y);
+  }
   workShapes() {
-    return [
+    const out = [{ type: 'circle', zone: this.lift ? 'slewLine' : 'slew', cx: this.xc, cy: this.yc, radius: this.slewRadius() }];
+    if (this.lift) out.push(...liftShapes(this.lift));
+    else out.push(
       { type: 'capsule', zone: 'orange', x1: this.xc, y1: this.yc, x2: this.jibEnd.x, y2: this.jibEnd.y, radius: this.rShadow },
-      { type: 'circle', zone: 'red', cx: this.xc, cy: this.yc, radius: this.rMast },
-      { type: 'circle', zone: 'red', cx: this.load.x, cy: this.load.y, radius: this.rLoad },
-    ];
+      { type: 'circle', zone: 'red', cx: this.load.x, cy: this.load.y, radius: this.rLoad });
+    out.push({ type: 'circle', zone: 'red', cx: this.xc, cy: this.yc, radius: this.rMast });
+    return out;
   }
 }
 
@@ -502,6 +597,12 @@ class PileDriver extends Equipment {
   computeScoreOrange(x, y, d) { return d > this.rFall && d <= this.rFall + this.rBuffer ? this.orangeBase : 0; }
   workRadius() { return this.rFall + this.rBuffer; }
   bodyRadius() { return this.lBase / 2 + 2; }
+  reasonAt(x, y) {
+    const z = this.zoneAt(x, y);
+    if (z === 'red' && this.state === 'work') return '리더 전도 · 권상 와이어 낙하 (출입 금지 · 제20조 8호)';
+    if (z === 'orange' && this.state === 'work') return '조립 여유 반경';
+    return super.reasonAt(x, y);
+  }
   workShapes() {
     return [
       { type: 'circle', zone: 'orange', cx: this.xc, cy: this.yc, radius: this.rFall + this.rBuffer },
@@ -527,6 +628,12 @@ class ConcretePumpCar extends Equipment {
   workRadius() { return Math.max(this.rBoom, this.lCar / 2 + this.dSign + this.wCar / 2); }
   bodyRadius() { return this.lCar / 2 + 1; }
   reach() { return this.rBoom; }
+  reasonAt(x, y) {
+    const z = this.zoneAt(x, y);
+    if (z === 'red' && this.state === 'work') return '붐 선회 범위 — 접촉 · 붐 낙하 (출입 금지 · 제200조)';
+    if (z === 'orange' && this.state === 'work') return '차체 · 아웃트리거';
+    return super.reasonAt(x, y);
+  }
   workShapes() {
     return [
       { type: 'circle', zone: 'red', cx: this.xc, cy: this.yc, radius: this.rBoom },
@@ -546,7 +653,7 @@ const EQUIPMENT_TYPES = {
 /** 장비별 기본 제원 (m). 실제 장비 사양서에 맞게 현장에서 조정한다. */
 const DEFAULT_EQUIPMENT_PARAMS = {
   excavator:       { r_max: 8, r_blind: 5, theta_blind: 120 },            // 0.6~1.0㎥급 굴착기 최대 작업반경
-  mobileCrane:     { L_boom: 25, r_load: 3, r_outrigger: 5, v_wind: WIND_LIMITS.mobileCrane },
+  mobileCrane:     { L_boom: 25, r_load: 3, r_outrigger: 5, r_tail: 4, v_wind: WIND_LIMITS.mobileCrane },   // r_tail: 후방 선회 반경(25~50t급 제원 3.5~4.5 m)
   towerCrane:      { r_mast: 1.5, L_jib: 50, d_trolley: 30, r_load: 3, r_shadow: 2, v_wind: WIND_LIMITS.towerCrane },
   pileDriver:      { L_mast: 20, L_base: 4, r_buffer: 3, v_wind: WIND_LIMITS.pileDriver }, // 전도 한계 = 마스트 + 지지대 + 2m
   concretePumpCar: { r_boom: 30, L_car: 12, W_car: 2.5, D_sign: 3 },
@@ -559,6 +666,7 @@ const PARAM_LABELS = {
   L_boom: { label: '붐 수평 길이', unit: 'm', min: 5, max: 80, step: 0.5 },
   r_load: { label: '인양물 반경', unit: 'm', min: 0.5, max: 10, step: 0.5 },
   r_outrigger: { label: '아웃트리거 반경', unit: 'm', min: 2, max: 15, step: 0.5 },
+  r_tail: { label: '후방 선회 반경 (카운터웨이트)', unit: 'm', min: 1, max: 10, step: 0.5 },
   r_mast: { label: '마스트 반경', unit: 'm', min: 0.5, max: 5, step: 0.1 },
   L_jib: { label: '지브 길이', unit: 'm', min: 10, max: 90, step: 1 },
   d_trolley: { label: '트롤리 위치', unit: 'm', min: 2, max: 90, step: 0.5 },
@@ -573,12 +681,41 @@ const PARAM_LABELS = {
   v_wind: { label: '작업 중지 순간풍속', unit: 'm/s', min: 5, max: 20, step: 1 },
 };
 
+/** 2026-11-30 장비별 작업 중 위험 구역과 근거 — 인스펙터 「⚖️ 근거」 · 문서. 법령 조문 / 장비 제원(현장에서 사양서로 조정) / 설계값을 구분한다 */
+const EQUIPMENT_ZONE_BASIS = {
+  excavator: [
+    { zone: 'red', what: '붐 · 암 · 버킷 선회 범위 = 최대 작업반경 (+ 작업 구역 여유)', basis: '안전보건규칙 제20조 18호 출입 금지 · 반경은 장비 제원, 여유 4 m 는 설계값' },
+    { zone: 'orange', what: '후방 사각지대', basis: '제221조의2 충돌위험 방지(후사경 · 후방영상) · 거리 · 각도는 설계값' },
+  ],
+  mobileCrane: [
+    { zone: 'red', what: '인양 구간 — 집는 곳 → 놓는 곳 사이 선회 부채꼴 + 양 끝 하물 반경', basis: '제146조①4호 하물이 머리 위로 지나지 않도록 출입 통제 · 제20조 15호다' },
+    { zone: 'red', what: '상부 선회체(카운터웨이트) · 아웃트리거 둘레', basis: '끼임 · 접촉 — 일본 크레인등안전규칙 제74조(상부 선회체 접촉 위험 장소 출입 금지) 준용 · 반경은 장비 제원' },
+    { zone: 'slew', what: '선회 범위(붐 + 하물 반경) — 인양 구간을 모를 때 「주의」', basis: '하물이 지나갈 수 있는 곳 · 위험도 40 은 설계값' },
+  ],
+  towerCrane: [
+    { zone: 'red', what: '인양 구간 — 집는 곳 → 놓는 곳 사이 선회 부채꼴 + 양 끝 하물 반경', basis: '제146조①4호 · 제20조 15호다 · 신호수 배치 제146조③' },
+    { zone: 'red', what: '마스트 기초', basis: '장비 제원' },
+    { zone: 'slew', what: '지브 선회 범위 — 인양 구간을 모를 때 「주의」', basis: '하물이 지나갈 수 있는 곳 · 위험도 40 은 설계값' },
+  ],
+  pileDriver: [
+    { zone: 'red', what: '리더 전도 · 권상 와이어 · 도르래 낙하 범위 = 리더 길이 + 지지대 + 2 m', basis: '제20조 8호 출입 금지 · 여유 2 m 는 설계값' },
+  ],
+  concretePumpCar: [
+    { zone: 'red', what: '붐 선회 범위', basis: '제200조 차량계 건설기계 접촉 방지(유도자 배치 시 예외) · 반경은 장비 제원' },
+    { zone: 'orange', what: '차체 · 아웃트리거 · 전후방 표지 여유', basis: '설계값' },
+  ],
+};
+
 /** 구역 도형 → 경로 (2D 렌더·3D 뷰어·작업자 앱에서 공통 사용) */
 function zoneShapePolygon(sh, seg = 40) {
   const pts = [];
   const arc = (cx, cy, r, a0, a1, n) => { for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; pts.push(cx + r * Math.cos(a), cy + r * Math.sin(a)); } };
   if (sh.type === 'circle') arc(sh.cx, sh.cy, sh.radius, 0, Math.PI * 2, seg);
   else if (sh.type === 'arc') { pts.push(sh.cx, sh.cy); arc(sh.cx, sh.cy, sh.radius, sh.startAngle, sh.endAngle, seg); }
+  else if (sh.type === 'sector') {   // 2026-11-30 인양 구간: 바깥 호 → 안쪽 호(거꾸로)
+    arc(sh.cx, sh.cy, sh.r1, sh.startAngle, sh.endAngle, seg);
+    if (sh.r0 > 0.01) arc(sh.cx, sh.cy, sh.r0, sh.endAngle, sh.startAngle, seg); else pts.push(sh.cx, sh.cy);
+  }
   else if (sh.type === 'capsule') {
     const a = Math.atan2(sh.y2 - sh.y1, sh.x2 - sh.x1);
     arc(sh.x2, sh.y2, sh.radius, a - Math.PI / 2, a + Math.PI / 2, seg / 2);
@@ -657,7 +794,7 @@ class RiskField {
     for (const eq of this.equipments) {
       const v = eq.calculate_risk(x, y);
       const st = eq.state !== 'work' && !eq.isFullControl() ? `(${OP_STATES[eq.state].label})` : '';
-      if (v > 0) out.push({ risk: v, text: `${eq.marker.label}${st} · ${({ full: '전면 통제', red: eq.fixedZone ? '작업 구역 (출입 금지)' : '위험 반경', orange: '주의 반경', normal: '영향권', idle: '장비 본체' })[eq.zoneAt(x, y)] || '영향권'}` });
+      if (v > 0) out.push({ risk: v, text: `${eq.marker.label}${st} · ${eq.reasonAt(x, y)}` });   // 구역 이름 + 법령 근거 (2026-11-30)
     }
     const permitNote = (o) => !permitOn(o.permit) ? '' : permitAllows(o.permit, this.opts.person) ? ' · 출입 허가됨' : ' · 허가자 외 출입 금지';
     for (const m of this.simple) {
@@ -691,6 +828,9 @@ const ZONE_STYLE = {
   red:    { fill: 'rgba(239,68,68,0.30)', stroke: 'rgba(239,68,68,1)',    dash: false, hex: 0xef4444, opacity: 0.6 },
   orange: { fill: 'rgba(249,115,22,0.26)', stroke: 'rgba(249,115,22,0.95)', dash: true,  hex: 0xf97316, opacity: 0.5 },
   idle:   { fill: 'rgba(148,163,184,0.22)', stroke: 'rgba(203,213,225,0.9)', dash: true,  hex: 0x94a3b8, opacity: 0.35 },
+  // 2026-11-30 크레인 선회 범위: 인양 구간을 모르면 「주의」(옅은 노랑), 알면 테두리만
+  slew:     { fill: 'rgba(234,179,8,0.10)', stroke: 'rgba(234,179,8,0.9)', dash: true, hex: 0xeab308, opacity: 0.16 },
+  slewLine: { fill: 'rgba(234,179,8,0.0)',  stroke: 'rgba(234,179,8,0.75)', dash: true, hex: 0xeab308, opacity: 0.04 },
 };
 function zoneStyle(zone) { return ZONE_STYLE[zone] || ZONE_STYLE.orange; }
 
@@ -707,7 +847,7 @@ function groundReach(eq) {
   if (eq.state === 'travel') return eq.bodyRadius() + TRAVEL_MARGIN;
   switch (eq.equipmentType) {
     case 'excavator': return eq.rMax + eq.zonePad;          // 붐·암 선회 (+ 작업 구역 여유)
-    case 'mobileCrane': return eq.rOutrigger;               // 아웃트리거·차체 회전
+    case 'mobileCrane': return eq.slewBodyRadius();        // 상부 선회체(카운터웨이트) · 아웃트리거
     case 'pileDriver': return eq.rFall;                     // 전도 반경
     case 'concretePumpCar': return eq.lCar / 2 + eq.dSign;  // 차체 + 전후방 표지
     default: return eq.bodyRadius();

@@ -92,18 +92,20 @@ function getHeatCanvas() {
   return _heat;
 }
 
-let _hatch = null;
-function hatchPattern(scale) {
-  if (!_hatch) {
+const _hatch = {};
+/** 빗금 무늬 (기본 빨강 — 전면 통제, 2026-11-30 장비 간섭은 주황) */
+function hatchPattern(scale, color = '#ef4444') {
+  if (!_hatch[color]) {
     const c = document.createElement('canvas'); c.width = c.height = 14;
     const g = c.getContext('2d');
-    g.fillStyle = 'rgba(239,68,68,0.28)'; g.fillRect(0, 0, 14, 14);
-    g.strokeStyle = 'rgba(239,68,68,0.9)'; g.lineWidth = 3;
+    g.globalAlpha = 0.28; g.fillStyle = color; g.fillRect(0, 0, 14, 14);
+    g.globalAlpha = 0.9; g.strokeStyle = color; g.lineWidth = 3;
     g.beginPath(); g.moveTo(-2, 16); g.lineTo(16, -2); g.moveTo(-2, 2); g.lineTo(2, -2); g.moveTo(12, 16); g.lineTo(16, 12); g.stroke();
-    _hatch = ctx.createPattern(c, 'repeat');
+    _hatch[color] = ctx.createPattern(c, 'repeat');
   }
-  if (_hatch.setTransform) _hatch.setTransform(new DOMMatrix().scale(1 / scale));
-  return _hatch;
+  const p = _hatch[color];
+  if (p.setTransform) p.setTransform(new DOMMatrix().scale(1 / scale));
+  return p;
 }
 
 // ═══════════════════════════════════════════════
@@ -204,12 +206,47 @@ function render() {
         hzTag(ctx, '작업 구역 · 출입 금지', eq.xc, ty + px(3), px, '#b91c1c', '#fff', 11);
       } else withLivePose(eq.marker, draw);
     }
+    // 2026-11-30 크레인: 선회 범위 글자 + 인양 구간(집는 곳 → 놓는 곳) 화살표 — 하물이 지나는 길 = 출입 금지 (제146조①4호)
+    for (const eq of field.equipments) {
+      if (!eq.slewRadius || eq.state !== 'work' || eq.isFullControl()) continue;
+      hzTag(ctx, `${eq.marker.label} 선회 범위 ${fmt(eq.slewRadius(), 0)} m${eq.lift ? '' : ' · 머리 위 하물 주의'}`, eq.xc, eq.yc - eq.slewRadius() - px(4), px, '#a16207', '#fff', 10.5);
+      const L = eq.lift;
+      if (!L) continue;
+      const rm = (L.rIn + L.rOut) / 2, n = 28, r0 = Math.hypot(L.from.x - L.cx, L.from.y - L.cy), r1 = Math.hypot(L.to.x - L.cx, L.to.y - L.cy);
+      const arcPt = (i) => { const a = L.a0 + L.da * i / n, r = r0 + (r1 - r0) * i / n; return [L.cx + r * Math.cos(a), L.cy + r * Math.sin(a)]; };
+      ctx.beginPath();
+      for (let i = 0; i <= n - 2; i++) { const [x, y] = arcPt(i); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); }
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = px(3); ctx.setLineDash([px(8), px(6)]); ctx.stroke(); ctx.setLineDash([]);
+      const [ax, ay] = arcPt(n - 2), [bx, by] = arcPt(n - 1);
+      drawArrow(ax, ay, bx, by, px(12), '#fff', px(3));   // 하물이 움직이는 방향
+      for (const [p, t, c] of [[L.from, '📦 집는 곳', '#2563eb'], [L.to, '🎯 놓는 곳', '#16a34a']]) {
+        ctx.beginPath(); ctx.arc(p.x, p.y, px(7), 0, Math.PI * 2); ctx.fillStyle = c; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = px(2.5); ctx.stroke();
+        hzTag(ctx, t, p.x, p.y + px(12), px, c, '#fff', 10.5);
+      }
+      const am = L.a0 + L.da / 2;
+      hzTag(ctx, '인양 구간 · 출입 금지', L.cx + rm * Math.cos(am), L.cy + rm * Math.sin(am) - px(8), px, '#b91c1c', '#fff', 11);
+    }
     // 2026-11-22 장비끼리 간섭: 두 장비를 잇는 점선 + 가운데 「⚠ 간섭」
     for (const c of equipmentConflicts(field.equipments)) {
-      const col = c.level === 'danger' ? '#ef4444' : '#f97316';
+      const col = c.level === 'danger' ? '#dc2626' : '#ea580c';
+      // 2026-11-30 겹치는 곳(부딪칠 수 있는 곳)을 빗금으로 + 글자 판 — 배치할 때 한눈에
+      const ra = c.kind === 'swing' ? c.a.workRadius() : groundReach(c.a), rb = c.kind === 'swing' ? c.b.workRadius() : groundReach(c.b);
+      ctx.save();
+      ctx.beginPath(); ctx.arc(c.a.xc, c.a.yc, ra, 0, Math.PI * 2); ctx.clip();
+      ctx.beginPath(); ctx.arc(c.b.xc, c.b.yc, rb, 0, Math.PI * 2);
+      ctx.fillStyle = hatchPattern(s, col); ctx.fill();
+      ctx.strokeStyle = col; ctx.lineWidth = px(2.5); ctx.setLineDash([px(6), px(4)]); ctx.stroke();
+      ctx.restore();
+      ctx.save(); ctx.beginPath(); ctx.arc(c.b.xc, c.b.yc, rb, 0, Math.PI * 2); ctx.clip();
+      ctx.beginPath(); ctx.arc(c.a.xc, c.a.yc, ra, 0, Math.PI * 2);
+      ctx.strokeStyle = col; ctx.lineWidth = px(2.5); ctx.setLineDash([px(6), px(4)]); ctx.stroke(); ctx.restore();
       ctx.beginPath(); ctx.moveTo(c.a.xc, c.a.yc); ctx.lineTo(c.b.xc, c.b.yc);
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = px(5); ctx.stroke();
       ctx.strokeStyle = col; ctx.lineWidth = px(3); ctx.setLineDash([px(10), px(6)]); ctx.stroke(); ctx.setLineDash([]);
-      label(c.kind === 'swing' ? '⚠ 선회 간섭' : '⚠ 장비 간섭', (c.a.xc + c.b.xc) / 2, (c.a.yc + c.b.yc) / 2, px(11), col);
+      // 겹친 곳 가운데(두 원이 만나는 선 위)에 글자 판
+      const d = Math.max(1e-6, Math.hypot(c.b.xc - c.a.xc, c.b.yc - c.a.yc)), t = Math.max(0, Math.min(1, (d * d + ra * ra - rb * rb) / (2 * d * d)));
+      const mx = c.a.xc + (c.b.xc - c.a.xc) * t, my = c.a.yc + (c.b.yc - c.a.yc) * t;
+      hzTag(ctx, c.kind === 'swing' ? '⚠ 크레인 선회 간섭 · 작업 순서·신호 협의' : c.level === 'danger' ? '⚠ 장비 간섭 · 반경 안에 다른 장비' : '⚠ 장비 간섭 · 작업 반경 겹침', mx, my - px(10), px, col, '#fff', 12);
     }
   }
 
