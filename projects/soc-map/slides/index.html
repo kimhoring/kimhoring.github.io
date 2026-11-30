@@ -1,0 +1,664 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SOC-MAP 캡스톤 발표</title>
+<meta name="description" content="위성 위치 확인 시스템(GPS) 기반 공사 현장 위험 관제 시스템 — 전남대학교 건축공학과 캡스톤 디자인">
+<meta property="og:title" content="SOC-MAP 캡스톤 발표">
+<meta property="og:description" content="위성 위치 확인 시스템(GPS) 기반 공사 현장 위험 관제 시스템">
+<meta property="og:image" content="https://kimhoring.github.io/projects/soc-map/slides/img/city3d.png">
+<meta property="og:type" content="website">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap">
+<style>
+* { margin: 0 }
+html, body { height: 100%; overflow: hidden; background: #1C2230; }
+body { font: 32px/1.2 sans-serif; }
+h1 { font-size: 96px; font-weight: 600 } h2 { font-size: 64px; font-weight: 600 } h3 { font-size: 44px; font-weight: 600 }
+table { width: 100%; border-collapse: separate; border-spacing: 0; border: solid #0003; border-width: 2px 0 0 2px }
+th, td { padding: .35em .6em; text-align: left; border: solid #0003; border-width: 0 2px 2px 0 }
+</style>
+<style>
+:root {
+  --navy: #0E1A2B;
+  --navy2: #1A2B44;
+  --paper: #F5F4EF;
+  --paper2: #EAE6DB;
+  --white: #FBFAF6;
+  --ink: #142033;
+  --body: #465062;
+  --muted: #5D6676;
+  --line: #D6D0C3;
+  --amber: #F2B705;
+  --signal: #C2410C;
+  --sky: #A8B9D2;
+  --red: #B91C1C;
+  --blue: #1D4ED8;
+  --green: #15803D;
+}
+
+body { font-family: 'Noto Sans KR', Arial, sans-serif; color: var(--ink); word-break: keep-all; }
+
+section { counter-increment: page; background: var(--paper); padding: 128px 128px 160px; display: flex; flex-direction: column; gap: 40px; }
+section.dark { background: var(--navy); color: var(--white); }
+
+/* 머리 · 꼬리 */
+.head { display: flex; flex-direction: column; gap: 14px; }
+.eyebrow { font-size: 24px; font-weight: 700; letter-spacing: 2px; color: var(--signal); }
+.dark .eyebrow { color: var(--amber); }
+.title { font-size: 60px; font-weight: 700; line-height: 1.2; letter-spacing: -1px; color: var(--ink); }
+.dark .title { color: var(--white); }
+.lead { font-size: 30px; line-height: 1.55; color: var(--body); }
+.dark .lead { color: var(--sky); }
+.foot { position: absolute; left: 128px; bottom: 64px; width: 1400px; font-size: 24px; color: var(--muted); }
+.pg { position: absolute; left: 1592px; bottom: 64px; width: 200px; text-align: right; font-size: 24px; font-weight: 700; color: var(--muted); }
+.pg::after { content: counter(page); }
+.dark .foot, .dark .pg { color: var(--sky); }
+
+/* 배치 */
+.row { display: flex; gap: 40px; }
+.col { display: flex; flex-direction: column; gap: 24px; }
+.grow { flex: 1; }
+
+/* 카드 */
+.card { background: var(--white); border: 2px solid var(--line); border-radius: 20px; padding: 36px 40px; display: flex; flex-direction: column; gap: 14px; }
+.card-t { font-size: 36px; font-weight: 700; line-height: 1.3; color: var(--ink); }
+.card-x { font-size: 27px; line-height: 1.55; color: var(--body); }
+.ic { width: 72px; height: 72px; border-radius: 18px; background: var(--amber); display: flex; align-items: center; justify-content: center; }
+.ico { width: 40px; height: 40px; color: var(--ink); }
+
+/* 큰 숫자 */
+.stat { flex: 1; background: var(--white); border: 2px solid var(--line); border-radius: 20px; padding: 44px 48px; display: flex; flex-direction: column; justify-content: flex-end; gap: 14px; }
+.big { font-size: 140px; font-weight: 900; line-height: 1; letter-spacing: -4px; color: var(--ink); }
+.big-c { font-size: 28px; line-height: 1.4; color: var(--body); }
+
+/* 강조 카드 (어두운) */
+.law { background: var(--white); border: 2px solid var(--line); border-left: 10px solid var(--amber); border-radius: 20px; padding: 44px 48px; display: flex; flex-direction: column; gap: 18px; }
+.law-k { font-size: 24px; font-weight: 700; letter-spacing: 1px; color: var(--signal); }
+.law-t { font-size: 34px; font-weight: 700; line-height: 1.45; color: var(--ink); }
+.law-x { font-size: 27px; line-height: 1.5; color: var(--body); }
+
+/* 점 목록 */
+.pts { display: flex; flex-direction: column; gap: 28px; }
+.pt { display: flex; flex-direction: column; gap: 6px; padding-left: 26px; border-left: 6px solid var(--amber); }
+.pt-t { font-size: 32px; font-weight: 700; line-height: 1.35; color: var(--ink); }
+.pt-x { font-size: 26px; line-height: 1.5; color: var(--body); }
+.dark .pt-t { color: var(--white); }
+.dark .pt-x { color: var(--sky); }
+
+/* 그림 */
+.shot { border-radius: 16px; background: var(--navy); object-fit: contain; }
+.fig { position: relative; border-radius: 16px; overflow: hidden; background: var(--navy); }
+.figcap { position: absolute; left: 20px; bottom: 20px; font-size: 24px; font-weight: 700; color: var(--white); background: rgba(14,26,43,.82); padding: 8px 18px; border-radius: 10px; }
+.cap { font-size: 24px; line-height: 1.45; color: var(--muted); }
+.phone-cap { font-size: 24px; font-weight: 700; color: var(--ink); text-align: center; }
+
+/* 알약 · 칩 */
+.pill { font-size: 24px; font-weight: 700; padding: 8px 20px; border-radius: 40px; background: var(--amber); color: var(--ink); }
+.chips { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+.chip { font-size: 26px; font-weight: 700; padding: 12px 18px; border-radius: 12px; background: var(--paper2); color: var(--ink); }
+
+/* 표 */
+.tbl { width: 100%; font-size: 28px; line-height: 1.45; color: var(--ink); }
+.tbl-s { font-size: 26px; }
+.hd { background: var(--paper2); }
+
+/* 해결 (어두운) */
+.st { font-size: 56px; font-weight: 700; line-height: 1.35; letter-spacing: -1px; color: var(--ink); }
+.kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 32px; }
+.kpi { border-top: 6px solid var(--amber); padding-top: 28px; display: flex; flex-direction: column; gap: 10px; }
+.kpi-n { font-size: 76px; font-weight: 900; line-height: 1.05; color: var(--ink); }
+.kpi-c { font-size: 26px; line-height: 1.45; color: var(--body); }
+
+/* 시스템 구성도 */
+.diagram { position: relative; width: 1664px; height: 620px; }
+.node { position: absolute; box-sizing: border-box; background: var(--white); border: 2px solid var(--line); border-radius: 18px; padding: 20px 26px; display: flex; flex-direction: column; gap: 8px; }
+.node-hub { border: 4px solid var(--amber); padding: 32px 36px; gap: 12px; }
+.node-k { font-size: 24px; font-weight: 700; color: var(--signal); }
+.node-t { font-size: 32px; font-weight: 700; line-height: 1.25; color: var(--ink); }
+.node-x { font-size: 24px; line-height: 1.45; color: var(--body); }
+.cn { color: #8A93A3; border-width: 3px; }
+.cn-d { color: #8A93A3; border-width: 3px; border-style: dashed; }
+
+/* 표지 */
+.cover { padding: 128px; justify-content: center; }
+.cover-img { position: absolute; left: 760px; top: 0; width: 1160px; height: 1080px; object-fit: cover; }
+.cover-fade { position: absolute; left: 760px; top: 0; width: 560px; height: 1080px; background: linear-gradient(90deg, #F5F4EF 0%, rgba(245,244,239,0) 100%); }
+.cover-bar { position: absolute; left: 0; top: 0; width: 24px; height: 1080px; background: var(--amber); }
+.cover-txt { width: 900px; display: flex; flex-direction: column; gap: 22px; }
+.cover-t { font-size: 150px; font-weight: 900; line-height: 1; letter-spacing: -3px; color: var(--ink); }
+.cover-e { font-size: 32px; font-weight: 500; letter-spacing: 1px; color: var(--muted); }
+.cover-s { font-size: 44px; font-weight: 700; line-height: 1.35; color: var(--signal); }
+
+/* 사후 → 사전 비교 */
+.vs { display: flex; gap: 32px; align-items: stretch; }
+.vs-box { flex: 1; border-radius: 20px; padding: 40px 44px; display: flex; flex-direction: column; gap: 26px; }
+.vs-old { background: var(--paper2); }
+.vs-new { background: var(--white); border: 3px solid var(--amber); }
+.vs-k { font-size: 24px; font-weight: 700; letter-spacing: 1px; color: var(--muted); }
+.vs-new .vs-k { color: var(--signal); }
+.vs-h { font-size: 40px; font-weight: 700; color: var(--ink); }
+.vs-old .pt { border-left-color: #9AA1AD; }
+.vs-arrow { width: 72px; height: 44px; align-self: center; background: var(--amber); }
+.vnum { font-size: 84px; font-weight: 900; line-height: 1; letter-spacing: -2px; white-space: nowrap; color: var(--ink); }
+.cover-l { font-size: 30px; line-height: 1.6; color: var(--body); }
+.cover-by { position: absolute; left: 128px; bottom: 96px; width: 700px; font-size: 28px; font-weight: 700; color: var(--ink); }
+
+/* 마무리 */
+.quote { font-size: 72px; font-weight: 900; line-height: 1.3; letter-spacing: -1px; color: var(--ink); }
+.thanks { font-size: 36px; font-weight: 700; color: var(--signal); }
+
+/* 등장 */
+.rise { animation: rise 600ms cubic-bezier(.2,.7,.2,1) both; animation-delay: calc(var(--i, 0) * 120ms); }
+@keyframes rise { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+
+</style>
+<style>
+#stage { position: absolute; left: 50%; top: 50%; width: 1920px; height: 1080px; transform-origin: 50% 50%; box-shadow: 0 10px 60px rgba(0,0,0,.45); background: #F5F4EF; }
+#stage > section { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; box-sizing: border-box; overflow: hidden; opacity: 0; visibility: hidden; transition: opacity .35s ease, visibility .35s; }
+#stage > section.active { opacity: 1; visibility: visible; }
+#stage > section:not(.active) .rise { animation: none; }
+img[data-src] { background: #0E1A2B; }
+.cover-txt { position: relative; z-index: 2; }
+#ui { position: fixed; right: 18px; bottom: 16px; display: flex; gap: 8px; align-items: center; font: 600 14px/1 'Noto Sans KR', sans-serif; color: #fff; transition: opacity .4s; z-index: 5; }
+#ui button { width: 40px; height: 40px; border-radius: 10px; border: 1px solid rgba(255,255,255,.25); background: rgba(20,32,51,.78); color: #fff; font-size: 18px; cursor: pointer; }
+#ui span { min-width: 64px; text-align: center; background: rgba(20,32,51,.78); padding: 12px 10px; border-radius: 10px; }
+#ui.idle { opacity: 0; }
+#hint { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); font: 500 14px/1.4 'Noto Sans KR', sans-serif; color: #fff; background: rgba(20,32,51,.85); padding: 10px 16px; border-radius: 10px; transition: opacity .6s; pointer-events: none; z-index: 5; }
+</style>
+</head>
+<body>
+<div id="stage">
+<section id="cover" class="cover" data-transition="fade">
+<img class="cover-img" data-src="img/city3d.png" alt="3D 디지털 트윈 — 실제 캠퍼스 건물 사이의 공사 현장과 장비 위험 구역">
+<div class="cover-fade"></div>
+<div class="cover-bar"></div>
+<div class="cover-txt">
+<p class="eyebrow">전남대학교 건축공학과 · 캡스톤 디자인</p>
+<h1 class="cover-t">SOC-MAP</h1>
+<p class="cover-e">Site Operating &amp; Clash Risk Map</p>
+<p class="cover-s">위성 위치 확인 시스템(GPS) 기반<br>공사 현장 위험 관제 시스템</p>
+<p class="cover-l">장비의 위험 반경을 실제 거리로 계산해<br>근로자 · 운전원 · 관리감독자의 휴대폰에<br>1초 안에 함께 알립니다</p>
+</div>
+<p class="cover-by">213427 김호성 · 2026</p>
+
+</section>
+
+<section id="problem">
+<div class="head">
+<p class="eyebrow">01 문제</p>
+<h2 class="title">장비 사고는 눈에 보이지 않는 작업 반경에서 일어납니다</h2>
+</div>
+<div class="row">
+<div class="stat rise" style="--i:1"><p class="big">63명</p><p class="big-c">굴착기 사고 사망자</p></div>
+<div class="stat rise" style="--i:2"><p class="big">33명</p><p class="big-c">이동식 크레인 사고 사망자</p></div>
+<div class="law rise" style="--i:3; flex:1.7">
+<p class="law-k">2026년 10월 산업안전보건법 개정안 국회 통과</p>
+<p class="law-t">한 해에 3명 이상 숨지면 영업이익의 5% 이내에서 과징금이 부과되고, 사망사고가 되풀이되면 등록 말소까지 요청될 수 있습니다.</p>
+<p class="law-x">이제는 사고가 나기 전에 막는 것이 더 중요해졌습니다.</p>
+</div>
+</div>
+<p class="lead">굴착기 재해는 끼임과 감김이 가장 많습니다. 이런 사고는 작업 반경이나 후방 사각지대처럼 눈에 잘 보이지 않는 곳에서 일어납니다.</p>
+<p class="foot">출처: 고용노동부 건설 장비 사망자 통계(2019~2021), 산업안전보건법 개정안(2026. 10. 1. 국회 본회의 통과)</p>
+<p class="pg"></p>
+
+</section>
+
+<section id="gaps">
+<div class="head">
+<p class="eyebrow">01 문제</p>
+<h2 class="title">지금 현장에는 사고를 미리 막을 수단이 없습니다</h2>
+</div>
+<div class="vs">
+<div class="vs-box vs-old rise" style="--i:1">
+<p class="vs-k">지금 현장 · 사후 예방</p>
+<h3 class="vs-h">사고가 난 뒤에야 대응합니다</h3>
+<div class="pts">
+<div class="pt"><p class="pt-t">대책은 모두 사고 뒤에</p><p class="pt-x">재해 조사와 재발 방지 대책, 처벌과 과징금이 사고가 난 뒤에 이루어집니다</p></div>
+<div class="pt"><p class="pt-t">사람의 주의에만 기댐</p><p class="pt-x">작업 전 교육과 신호수, 안전 펜스에 의존하지만 장비가 움직이면 위험 범위도 바뀝니다</p></div>
+<div class="pt"><p class="pt-t">위험한 순간을 아무도 모름</p><p class="pt-x">사람이 위험 반경에 들어가도 근로자, 운전원, 관리자 누구도 바로 알 수 없습니다</p></div>
+</div>
+</div>
+<svg width="72" height="44" viewBox="0 0 72 44" style="align-self:center;flex-shrink:0" aria-hidden="true"><path d="M0 12H44V0L72 22L44 44V32H0z" fill="#F2B705"/></svg>
+<div class="vs-box vs-new rise" style="--i:2">
+<p class="vs-k">SOC-MAP · 사전 예방</p>
+<h3 class="vs-h">사고가 나기 전에 알립니다</h3>
+<div class="pts">
+<div class="pt"><p class="pt-t">다가가면 먼저 경고</p><p class="pt-x">위험 구역에 가까워지면 진동으로 알리고, 들어가면 사이렌이 울립니다</p></div>
+<div class="pt"><p class="pt-t">세 사람이 동시에 확인</p><p class="pt-x">근로자와 운전원, 관리감독자가 같은 순간에 같은 상황을 봅니다</p></div>
+<div class="pt"><p class="pt-t">위험 범위를 실제 거리로</p><p class="pt-x">지도 위에 미터 단위로 보여 주고, 작업 중에는 출입 금지 구역으로 고정합니다</p></div>
+</div>
+</div>
+</div>
+<p class="foot">SOC-MAP · 김호성</p>
+<p class="pg"></p>
+
+</section>
+
+<section id="system">
+<div class="head">
+<p class="eyebrow">02 해결 — 시스템 구성</p>
+<h2 class="title">노트북 한 대와 휴대폰만으로 현장을 관제합니다</h2>
+</div>
+<div class="diagram">
+<svg width="1664" height="620" viewBox="0 0 1664 620" style="position:absolute;left:0;top:0" aria-hidden="true">
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#8A93A3"/></marker></defs>
+<g fill="none" stroke="#8A93A3" stroke-width="3">
+<path d="M380 310H496" marker-end="url(#ah)"/>
+<path d="M1024 200H1142V100H1260" marker-start="url(#ah)" marker-end="url(#ah)"/>
+<path d="M1024 310H1260" marker-start="url(#ah)" marker-end="url(#ah)"/>
+<path d="M1024 420H1142V520H1262" stroke-dasharray="10 8"/>
+</g></svg>
+<div class="node" style="left:0px; top:185px; width:380px; height:250px">
+<p class="node-k">공공 데이터</p>
+<p class="node-t">브이월드 · 기상청</p>
+<p class="node-x">실제 건물, 지적도, 순간풍속, 건축 인허가 정보</p>
+</div>
+<div class="node node-hub" style="left:500px; top:110px; width:520px; height:400px">
+<p class="node-k">현장 서버 + 관리자 화면</p>
+<p class="node-t">노트북 1대</p>
+<p class="node-x">장비 5종의 위험도를 실제 거리로 계산</p>
+<p class="node-x">2차원(2D) 위성 지도와 3차원(3D) 디지털 트윈</p>
+<p class="node-x">크레인 설치와 현장 배치</p>
+<p class="node-x">경보 기록, 대피 점호, 일일 안전 기록</p>
+</div>
+<div class="node" style="left:1264px; top:0px; width:400px; height:200px">
+<p class="node-k">1초마다 위치와 경보 송수신</p>
+<p class="node-t">근로자 · 운전원 휴대폰</p>
+<p class="node-x">GPS, 진입 사이렌, 긴급 호출(SOS)</p>
+</div>
+<div class="node" style="left:1264px; top:210px; width:400px; height:200px">
+<p class="node-k">긴급 호출 · 대피 지시 · 메시지</p>
+<p class="node-t">관리감독자 휴대폰</p>
+<p class="node-x">전체 인원 지도, 인양 경로 지정</p>
+</div>
+<div class="node" style="left:1264px; top:420px; width:400px; height:200px">
+<p class="node-k">개발자 서명을 확인한 새 버전</p>
+<p class="node-t">자동 업데이트</p>
+<p class="node-x">휴대폰 화면 패치, 개인용 컴퓨터(PC) 배포판</p>
+</div>
+</div>
+<p class="foot">별도의 센서나 서버를 구입하지 않으며, 휴대폰은 QR(Quick Response) 코드나 참여 코드로 현장에 접속합니다.</p>
+<p class="pg"></p>
+
+</section>
+
+<section id="risk">
+<div class="head">
+<p class="eyebrow">02 해결 — 위험도 계산</p>
+<h2 class="title">장비 5종의 위험 반경을 실제 거리(m)로 계산합니다</h2>
+</div>
+<div class="row">
+<div class="col" style="flex:1.3">
+<table class="tbl">
+<tr class="hd"><th style="width:60%">구역</th><th>위험도 R (0~100)</th></tr>
+<tr><td>전면 통제 (강풍, 침수, 고압선 이격 거리 부족)</td><td>100</td></tr>
+<tr><td>출입 금지 구역 (Red)</td><td>100</td></tr>
+<tr><td>경고 구역 (Orange, 후방 사각지대 등)</td><td>(E + S) × W − H</td></tr>
+<tr><td>그 밖의 영향 반경</td><td>S × W − H</td></tr>
+</table>
+<p class="cap">E: 구역 기본값, S: 지반 조건 가산점, W: 장비 가중치, H: 통제 수단 감점(유도자, 후방 영상 장치 등). 여러 위험원이 겹치면 가장 큰 값을 사용합니다.</p>
+</div>
+<div class="col grow">
+<div class="card rise" style="--i:1">
+<h3 class="card-t">W — 장비별 가중치</h3>
+<p class="card-x">굴착기 1.3 · 이동식 크레인 1.1 · 펌프카 0.9 · 항타기 0.8 · 타워크레인 0.7</p>
+<p class="cap">사망자 수 순위를 참고해 정한 설계값입니다 (통계로 산출한 값이 아님).</p>
+</div>
+<div class="card rise" style="--i:2">
+<h3 class="card-t">경보 단계</h3>
+<p class="card-x">위험 구역에서 8 m + 위치 오차 안으로 들어오면 접근 경고(진동)</p>
+<p class="card-x">위험도 70 이상인 곳에 들어가면 사이렌과 관리자 경보</p>
+</div>
+</div>
+</div>
+<p class="foot">장비 5종: 굴착기, 이동식 크레인, 타워크레인, 항타기, 콘크리트 펌프카</p>
+<p class="pg"></p>
+
+</section>
+
+<section id="basis">
+<div class="head">
+<p class="eyebrow">02 해결 — 수치의 근거</p>
+<h2 class="title">모든 수치는 근거에 따라 세 가지로 나눠 표시합니다</h2>
+</div>
+<table class="tbl" style="font-size:30px">
+<tr class="hd"><th style="width:22%">구분</th><th>예시</th></tr>
+<tr><td style="color:#C2410C">법정 기준<br>(완화 불가)</td><td>타워크레인 순간풍속 15 m/s 초과 시 운전 중지(제37조②), 고압선 이격 거리 3 m(제322조), 크레인 하물 경로 출입 통제(제146조①4호), 굴착기 후방 영상 장치(제221조의2)</td></tr>
+<tr><td style="color:#1D4ED8">설계값<br>(조정 가능)</td><td>굴착기 위험 반경 8 m, 장비 가중치 W, 접근 경고 거리 8 m + 위치 오차, 돌풍계수 1.66, 작업 구역 여유 4 m. 화면에도 ‘설계값’으로 표시합니다.</td></tr>
+<tr><td style="color:#15803D">시험 검증</td><td>좌표 변환 오차 0.1 mm 이하(2.8 km 범위), 칼만 필터 적용 후 위치 오차 4.5 m → 2.5 m, 도면 자동 정합 40회 중 오정합 0회</td></tr>
+</table>
+<p class="foot">조문은 모두 「산업안전보건기준에 관한 규칙」입니다.</p>
+<p class="pg"></p>
+
+</section>
+
+<section id="gps">
+<div class="head">
+<p class="eyebrow">03 핵심 기능 — 실시간 관제</p>
+<h2 class="title">휴대폰 GPS로 1초마다 위치를 공유합니다</h2>
+</div>
+<div class="row">
+<img class="shot" data-src="img/gps_live.gif" alt="관리자 지도 — 가상 근로자들이 움직이고 위험 반경에 들어간 사람 표시가 빨갛게 바뀜" style="width:940px; height:602px">
+<div class="pts grow">
+<div class="pt rise" style="--i:1"><p class="pt-t">칼만 필터로 흔들림 보정</p><p class="pt-x">시험에서 위치 오차가 4.5 m에서 2.5 m로 줄었습니다</p></div>
+<div class="pt rise" style="--i:2"><p class="pt-t">위치가 부정확할수록 일찍 경고</p><p class="pt-x">경고 거리는 8 m에 위치 오차를 더한 값입니다 (최대 +8 m)</p></div>
+<div class="pt rise" style="--i:3"><p class="pt-t">두 번 연속 진입해야 경보 확정</p><p class="pt-x">GPS 값이 순간적으로 튀어 생기는 오경보를 막습니다</p></div>
+<div class="pt rise" style="--i:4"><p class="pt-t">현장 밖에서는 위치를 공유하지 않음</p><p class="pt-x">현장 경계에서 30 m를 벗어나면 위치를 지우고 기록도 남기지 않습니다</p></div>
+</div>
+</div>
+<p class="foot">관리자 지도 화면 (가상 인원으로 재현)</p>
+<p class="pg"></p>
+
+</section>
+
+<section id="live">
+<div class="head">
+<p class="eyebrow">03 핵심 기능 — 동시 경보</p>
+<h2 class="title">위험 구역에 들어가면 1초 안에 모두에게 경보가 울립니다</h2>
+</div>
+<img class="shot" data-src="img/live_overview.png" alt="관리자 노트북 지도와 근로자 · 운전원 · 관리감독자 휴대폰 세 대가 같은 순간 같은 위험 진입을 표시" style="width:1664px; height:528px">
+<p class="cap">노트북 지도에는 진입자가 빨갛게 표시되고, 근로자에게는 사이렌이, 운전원과 관리감독자에게는 진입 인원이 바로 표시됩니다.</p>
+<p class="foot">같은 순간의 네 화면 (실시간 양방향 통신 WebSocket, 1초 간격)</p>
+<p class="pg"></p>
+
+</section>
+
+<section id="sos">
+<div class="head">
+<p class="eyebrow">03 핵심 기능 — 양방향 소통</p>
+<h2 class="title">관리자의 지시와 근로자의 긴급 호출을 바로 주고받습니다</h2>
+</div>
+<img class="shot" data-src="img/two_way.png" alt="관리자 전체 알림, 근로자 긴급 호출, 관리감독자 확인, 관리자 지도의 긴급 호출 위치" style="width:1400px; height:426px; align-self:center">
+<div class="row">
+<div class="card grow rise" style="--i:1; padding:24px 30px"><p class="card-x"><b>전체 알림 · 대피 지시</b><br>관리자가 보내면 모든 근로자 휴대폰에 바로 표시됩니다</p></div>
+<div class="card grow rise" style="--i:2; padding:24px 30px"><p class="card-x"><b>긴급 호출(SOS)</b><br>1.2초 길게 누르면 「101동 남쪽 8 m」처럼 위치와 함께 전달됩니다</p></div>
+<div class="card grow rise" style="--i:3; padding:24px 30px"><p class="card-x"><b>확인과 점호</b><br>확인하면 근로자에게 회신이 가고, 대피 시 도착하면 점호됩니다</p></div>
+</div>
+<p class="foot">SOC-MAP · 김호성</p>
+<p class="pg"></p>
+
+</section>
+
+<section id="operator">
+<div class="head">
+<p class="eyebrow">03 핵심 기능 — 운전원 조작판</p>
+<h2 class="title">운전원은 큰 단추 하나로 작업 상태를 알립니다</h2>
+</div>
+<div class="row">
+<div class="row" style="gap:24px">
+<div class="col" style="gap:12px"><img class="shot" data-src="img/op_walk.png" alt="운전원 휴대폰 — 도보 상태, 큰 단추 「장비 기동」" style="width:268px; height:580px; border-radius:24px"><p class="phone-cap">도보</p></div>
+<div class="col" style="gap:12px"><img class="shot" data-src="img/op_idle.png" alt="운전원 휴대폰 — 정지 · 대기 상태, 큰 단추 「작업 시작」" style="width:268px; height:580px; border-radius:24px"><p class="phone-cap">정지 · 대기</p></div>
+<div class="col" style="gap:12px"><img class="shot" data-src="img/op_work.png" alt="운전원 휴대폰 — 작업 중, 큰 단추 「작업 끝」, 지도에 인양 경로" style="width:268px; height:580px; border-radius:24px"><p class="phone-cap">작업 중</p></div>
+</div>
+<div class="pts grow">
+<div class="pt rise" style="--i:1"><p class="pt-t">걸을 때는 일반 근로자와 같음</p><p class="pt-x">위험 경보와 대피 안내를 똑같이 받습니다</p></div>
+<div class="pt rise" style="--i:2"><p class="pt-t">「장비 기동」을 누르면 정지 · 대기</p><p class="pt-x">왼쪽 표시등은 현재 상태를, 큰 단추는 다음에 할 일을 보여 줍니다</p></div>
+<div class="pt rise" style="--i:3"><p class="pt-t">「작업 시작」을 누르면 출입 금지</p><p class="pt-x">작업 구역이 모든 화면에 출입 금지 구역으로 표시됩니다</p></div>
+<div class="pt rise" style="--i:4"><p class="pt-t">「작업 끝」을 누르면 해제</p><p class="pt-x">출입 금지가 풀리고 장비는 정지 · 대기 상태로 돌아갑니다</p></div>
+</div>
+</div>
+<p class="foot">조작판은 운전원으로 접속한 사람에게만 표시됩니다.</p>
+<p class="pg"></p>
+
+</section>
+
+<section id="workzone">
+<div class="head">
+<p class="eyebrow">03 핵심 기능 — 작업 구역 고정</p>
+<h2 class="title">작업 중에는 위험 반경이 고정되고 장비만 움직입니다</h2>
+</div>
+<div class="row">
+<div style="position:relative; width:720px; height:600px">
+<svg aria-label="고정된 작업 구역(빨간 원) 안에서 굴착기만 움직이는 그림 — 구역은 장비를 따라가지 않음" width="720" height="600" viewBox="0 0 720 600" xmlns="http://www.w3.org/2000/svg">
+<rect x="0" y="0" width="720" height="600" rx="20" fill="#EAE6DB"/>
+<circle cx="360" cy="300" r="215" fill="#B91C1C" fill-opacity="0.14" stroke="#B91C1C" stroke-width="5" stroke-dasharray="18 10"/>
+<circle cx="360" cy="300" r="130" fill="none" stroke="#B91C1C" stroke-opacity="0.35" stroke-width="2" stroke-dasharray="6 8"/>
+<path d="M300 330 C 360 290, 420 290, 460 330 S 420 410, 340 390 S 260 330, 300 330" fill="none" stroke="#142033" stroke-opacity="0.35" stroke-width="3" stroke-dasharray="4 8"/>
+<line x1="350" y1="300" x2="370" y2="300" stroke="#142033" stroke-width="3"/>
+<line x1="360" y1="290" x2="360" y2="310" stroke="#142033" stroke-width="3"/>
+<g>
+<circle cx="300" cy="330" r="26" fill="#142033" stroke="#F2B705" stroke-width="5"/>
+<rect x="290" y="320" width="20" height="20" rx="3" fill="#F2B705"/>
+<animateMotion dur="9s" repeatCount="indefinite" path="M0 0 C 60 -40, 120 -40, 160 0 S 120 80, 40 60 S -40 0, 0 0"/>
+</g>
+</svg>
+<p style="position:absolute; left:180px; top:58px; width:360px; font-size:24px; font-weight:700; color:#FBFAF6; background:#B91C1C; padding:8px 0; border-radius:10px; text-align:center">작업 구역 · 출입 금지 (고정)</p>
+<p style="position:absolute; left:180px; top:530px; width:360px; font-size:24px; font-weight:700; color:#FBFAF6; background:#142033; padding:8px 0; border-radius:10px; text-align:center">굴착기는 이 안에서만 움직임</p>
+<p style="position:absolute; left:380px; top:268px; width:200px; font-size:24px; color:#465062">작업 위치</p>
+</div>
+<div class="pts grow">
+<div class="pt rise" style="--i:1"><p class="pt-t">「작업 시작」을 누른 자리에 위험 반경 고정</p><p class="pt-x">출입 금지 구역이 장비를 따라다니지 않으므로 근로자가 피할 곳을 미리 알 수 있습니다</p></div>
+<div class="pt rise" style="--i:2"><p class="pt-t">장비는 구역 안에서만 움직임</p><p class="pt-x">굴착기는 작업하면서 궤도로 몇 m씩 움직이므로 구역에 4 m의 여유를 둡니다 (설계값)</p></div>
+<div class="pt rise" style="--i:3"><p class="pt-t">구역을 벗어나면 자동으로 ‘이동 중’</p><p class="pt-x">여유와 GPS 오차 3 m를 넘어 3초 이상 벗어나면 위험 반경이 다시 장비를 따라갑니다</p></div>
+<div class="pt rise" style="--i:4"><p class="pt-t">장비는 운전할 때만 움직임</p><p class="pt-x">「장비 기동」을 누른 뒤에만 운전원 휴대폰 위치를 따라가고, 내려서 걸으면 그 자리에 멈춥니다</p></div>
+</div>
+</div>
+<p class="foot">운전원이 없는 장비는 노트북에서 배치한 자리에 있으며, 네 화면 모두 같은 구역을 표시합니다.</p>
+<p class="pg"></p>
+
+</section>
+
+<section id="crane">
+<div class="head">
+<p class="eyebrow">03 핵심 기능 — 법령 기준 위험 구역</p>
+<h2 class="title">크레인 위험 구역은 하물이 지나는 길로 정합니다</h2>
+</div>
+<div class="row">
+<div class="col grow">
+<img class="shot" data-src="img/crane_zones.png" alt="왼쪽: 인양 구간을 모를 때 선회 범위 전체 주의, 오른쪽: 인양 구간을 정하면 하물이 지나는 부채꼴만 출입 금지" style="width:1080px; height:499px">
+<div class="pt rise" style="--i:1"><p class="pt-t">「인양 중인 하물이 작업자의 머리 위로 통과하지 않도록」</p><p class="pt-x">산업안전보건기준에 관한 규칙 제146조①4호에 따라, 설정 반경 전체가 아니라 하물을 집는 곳과 놓는 곳 사이의 부채꼴을 출입 금지로 정합니다.</p></div>
+</div>
+<div class="col" style="gap:12px; align-items:center">
+<img class="shot" data-src="img/sv_confirm.png" alt="관리감독자 휴대폰 — 집는 곳과 놓는 곳을 눌러 인양 경로 미리 보기, 이대로 정하기 단추" style="width:240px; height:520px; border-radius:24px">
+<p class="phone-cap">관리감독자 앱에서 두 번 눌러 지정</p>
+</div>
+</div>
+<p class="foot">인양 경로는 관리감독자가 정하고 운전원과 근로자는 보기만 하며, 크레인 설치 위치는 노트북에서 정합니다.</p>
+<p class="pg"></p>
+
+</section>
+
+<section id="conflicts">
+<div class="head">
+<p class="eyebrow">03 핵심 기능 — 장비 간섭</p>
+<h2 class="title">장비를 배치하는 순간 서로 부딪칠 곳을 보여 줍니다</h2>
+</div>
+<div class="row">
+<img class="shot" data-src="img/conflicts.png" alt="굴착기 두 대의 작업 반경이 겹친 곳이 빨간 빗금과 장비 간섭 글자 판으로 표시됨" style="width:891px; height:600px">
+<div class="pts grow">
+<div class="pt rise" style="--i:1"><p class="pt-t">지상 장비 사이</p><p class="pt-x">작업 반경 안에 다른 장비가 있으면 위험으로 판단하고, 겹친 곳을 빨간 빗금으로 표시합니다</p></div>
+<div class="pt rise" style="--i:2"><p class="pt-t">크레인 사이</p><p class="pt-x">붐이나 지브가 닿는 범위가 겹치면 선회 간섭으로 알리고, 작업 순서와 신호를 협의하도록 안내합니다</p></div>
+<div class="pt rise" style="--i:3"><p class="pt-t">운전원 휴대폰에도 경보</p><p class="pt-x">「장비 간섭 — 장비끼리 부딪칠 수 있음」 경보가 함께 표시됩니다</p></div></div>
+</div>
+<p class="foot">SOC-MAP · 김호성</p>
+<p class="pg"></p>
+
+</section>
+
+<section id="twin">
+<div class="head">
+<p class="eyebrow">03 핵심 기능 — 3D 디지털 트윈</p>
+<h2 class="title">실제 건물과 공사 현장, 인원을 3D로 보여 줍니다</h2>
+</div>
+<div class="row">
+<div class="fig" style="width:846px; height:600px">
+<img data-src="img/orbit_3d.gif" alt="3D 디지털 트윈 — 실제 캠퍼스 건물 사이 공사 현장 전체, 장비와 위험 구역, 현장 인원" style="width:846px; height:600px; object-fit:contain">
+<p class="figcap">현장 전체와 실시간 인원</p>
+</div>
+<div class="col grow">
+<div class="fig" style="width:778px; height:395px">
+<img data-src="img/xray3d.png" alt="구조 골조 보기 — 기둥 · 보 · 슬래브와 공정 단계" style="width:778px; height:395px; object-fit:cover">
+<p class="figcap">구조 골조와 공정 단계</p>
+</div>
+<div class="pts">
+<div class="pt rise" style="--i:1"><p class="pt-t">2D 관제 화면과 같은 위치</p><p class="pt-x">장비, 위험 구역, 인원이 실시간으로 같은 좌표에 표시됩니다</p></div>
+<div class="pt rise" style="--i:2"><p class="pt-t">공정 단계 표시</p><p class="pt-x">건물마다 터파기부터 골조, 준공까지 단계를 표시합니다</p></div>
+</div>
+</div>
+</div>
+<p class="foot">건물은 국토교통부 브이월드의 외곽선 · 층수 · 높이 정보를, 지면은 위성 지도를 사용합니다.</p>
+<p class="pg"></p>
+
+</section>
+
+<section id="sims">
+<div class="head">
+<p class="eyebrow">03 핵심 기능 — 관제 화면</p>
+<h2 class="title">가상 인원으로 재현한 현장 관제 화면</h2>
+</div>
+<img class="shot" data-src="img/sims_2d_3d.gif" alt="2D 관제 화면에서 3D 디지털 트윈으로 — 근로자들이 위험 구역을 피해 움직이고, 한 명이 들어가면 경보가 표시됨" style="width:1156px; height:640px; align-self:center">
+<p class="foot">가상 근로자와 운전원을 실제 서버에 접속시켜 재현한 화면입니다.</p>
+<p class="pg"></p>
+
+</section>
+
+<section id="data">
+<div class="head">
+<p class="eyebrow">04 기술 — 공공 데이터 연동</p>
+<h2 class="title">공공 데이터로 실제 건물과 날씨를 반영합니다</h2>
+</div>
+<div class="row">
+<div class="pts" style="flex:1">
+<div class="pt rise" style="--i:1"><p class="pt-t">브이월드 실제 건물</p><p class="pt-x">국토교통부 건물 정보의 외곽선, 층수, 높이로 주변 건물을 3D로 세웁니다</p></div>
+<div class="pt rise" style="--i:2"><p class="pt-t">인공지능(AI) 건물 인식</p><p class="pt-x">위성 지도와 배치도에서 건물 외곽선을 찾아냅니다. YOLOv8(You Only Look Once)과 MobileSAM(Segment Anything Model)을 사용합니다</p></div>
+<div class="pt rise" style="--i:3"><p class="pt-t">도면 자동 정합</p><p class="pt-x">도면에서 찾은 건물을 실제 건물과 짝 지어 도면의 축척, 회전, 위치를 계산합니다</p></div>
+</div>
+<div class="col" style="flex:1.25; gap:18px">
+<h3 class="card-t">기상청 예보로 법정 작업 중지를 판정합니다</h3>
+<table class="tbl" style="font-size:24px">
+<tr class="hd"><th style="width:30%">대상</th><th style="width:46%">기준</th><th>근거</th></tr>
+<tr><td>타워크레인 운전</td><td>순간풍속 15 m/s 초과</td><td>제37조②</td></tr>
+<tr><td>타워크레인 설치 · 해체</td><td>순간풍속 10 m/s 초과</td><td>제37조②</td></tr>
+<tr><td>철골작업</td><td>풍속 10 m/s, 강우 1 mm/h, 강설 1 cm/h 이상</td><td>제383조</td></tr>
+<tr><td>폭염작업</td><td>체감온도 31 ℃ 이상 조치, 33 ℃ 이상 휴식</td><td>제559조</td></tr>
+</table>
+<p class="cap">순간풍속은 기상청 평균풍속에 돌풍계수 1.66(설계값)을 곱해 추정하며, 현장 풍속계가 있으면 그 값을 사용합니다.</p>
+</div>
+</div>
+<p class="foot">조문: 「산업안전보건기준에 관한 규칙」</p>
+<p class="pg"></p>
+
+</section>
+
+<section id="deploy">
+<div class="head">
+<p class="eyebrow">04 기술 — 설치 · 업데이트</p>
+<h2 class="title">앱스토어 없이 설치하고, 내부 패치로 업데이트합니다</h2>
+</div>
+<div class="row">
+<div class="card grow rise" style="--i:1">
+<div class="ic"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></div>
+<h3 class="card-t">휴대폰 앱 2종</h3>
+<p class="card-x">근로자용과 관리감독자용이 있습니다. 안드로이드는 설치 파일(APK: Android Package Kit)로, 아이폰은 홈 화면에 추가해 사용합니다.</p>
+<p class="cap">QR 코드나 참여 코드 6자리를 입력한 뒤 이름만 입력하면 접속됩니다.</p>
+</div>
+<div class="card grow rise" style="--i:2">
+<div class="ic"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg></div>
+<h3 class="card-t">화면 패치</h3>
+<p class="card-x">새 버전이 나오면 앱 안에서 바뀐 파일만 내려받아 교체하므로, 앱을 다시 설치할 필요가 없습니다.</p>
+<p class="cap">파일마다 해시 값(SHA-256: Secure Hash Algorithm 256)으로 변조 여부를 확인합니다.</p>
+</div>
+<div class="card grow rise" style="--i:3">
+<div class="ic"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div>
+<h3 class="card-t">PC 배포판</h3>
+<p class="card-x">실행할 때마다 새 버전을 확인하고, 바뀌거나 손상된 파일은 원래대로 되돌립니다.</p>
+<p class="cap">개발자 전자 서명(Ed25519)이 확인된 업데이트만 받습니다.</p>
+</div>
+</div>
+<p class="foot">SOC-MAP · 김호성</p>
+<p class="pg"></p>
+
+</section>
+
+<section id="prior">
+<div class="head">
+<p class="eyebrow">04 기술 — 선행연구</p>
+<h2 class="title">선행연구와 다른 점</h2>
+</div>
+<table class="tbl" style="font-size:30px">
+<tr class="hd"><th style="width:56%">선행연구</th><th>SOC-MAP</th></tr>
+<tr><td>근접 경보에 무선 인식(RFID: Radio-Frequency Identification), 저전력 블루투스(BLE: Bluetooth Low Energy), 초광대역 무선(UWB: Ultra-Wideband) 같은 전용 센서가 필요함 (Teizer 2010, Park 2016)</td><td>추가 장비 없이 휴대폰만으로 서로 경보</td></tr>
+<tr><td>장비 위험 구역을 주로 고정된 모양으로 다룸 (Shen 2016)</td><td>실제 거리(m)로 계산해 장비와 함께 움직이고, 작업 중에는 출입 금지로 고정</td></tr>
+<tr><td>경보 시스템과 현장 계획이 따로 운영됨</td><td>경보, 관제, 안전 경로, 도면 정합, 3D를 한 시스템으로 통합</td></tr>
+</table>
+<p class="foot">SOC-MAP · 김호성</p>
+<p class="pg"></p>
+
+</section>
+
+<section id="verify">
+<div class="head">
+<p class="eyebrow">04 검증</p>
+<h2 class="title">자동 시험으로 기능을 검증했습니다</h2>
+</div>
+<div class="row">
+<div class="stat rise" style="--i:1"><p class="vnum">105</p><p class="big-c">단위 시험(JavaScript): 위험도 법정 경계값, 좌표, 경로, 정합</p></div>
+<div class="stat rise" style="--i:2"><p class="vnum">10종</p><p class="big-c">서버 시험: 기상청 연동, 알림 암호화, 건축 인허가 조회 등</p></div>
+<div class="stat rise" style="--i:3"><p class="vnum">123</p><p class="big-c">브라우저 자동 조작 시험: 인양 경로 32, 현장 운영 58, 작업 구역 33</p></div>
+<div class="stat rise" style="--i:4"><p class="vnum">0.1 mm</p><p class="big-c">좌표 변환 오차 (2.8 km 범위에서 서버와 브라우저 계산 비교)</p></div>
+</div>
+<p class="foot">가상 현장(서버 + 가상 근로자 · 운전원)에서 자동으로 실행한 시험 결과입니다.</p>
+<p class="pg"></p>
+
+</section>
+
+<section id="closing" style="justify-content:center; gap:48px; border-left:24px solid #F2B705">
+<p class="eyebrow">SOC-MAP · Site Operating &amp; Clash Risk Map</p>
+<p class="quote">보이지 않던 위험 반경을,<br>모두가 보고 서로 알리는 현장</p>
+<p class="thanks">감사합니다 · 질의응답</p>
+<p class="foot">전남대학교 건축공학과 213427 김호성 · 캡스톤 디자인</p>
+
+</section>
+
+</div>
+<div id="ui"><button id="prev" aria-label="이전">◀</button><span id="count">1 / 1</span><button id="next" aria-label="다음">▶</button><button id="full" aria-label="전체 화면">⛶</button></div>
+<div id="hint">← → 키, 화면 누르기, 밀기로 넘깁니다 · F 전체 화면</div>
+<script>
+(() => {
+  const stage = document.getElementById('stage');
+  const slides = [...stage.querySelectorAll(':scope > section')];
+  const count = document.getElementById('count'), ui = document.getElementById('ui');
+  let cur = 0;
+  const load = (i) => { const s = slides[i]; if (!s) return; s.querySelectorAll('img[data-src]').forEach(im => { im.src = im.dataset.src; im.removeAttribute('data-src'); }); };
+  function fit() { const k = Math.min(innerWidth / 1920, innerHeight / 1080); stage.style.transform = `translate(-50%, -50%) scale(${k})`; }
+  function show(i) {
+    i = Math.max(0, Math.min(slides.length - 1, i));
+    slides[cur].classList.remove('active'); cur = i; slides[cur].classList.add('active');
+    load(cur); load(cur + 1); load(cur - 1);
+    count.textContent = `${cur + 1} / ${slides.length}`;
+    history.replaceState(null, '', '#' + (cur + 1));
+  }
+  const next = () => show(cur + 1), prev = () => show(cur - 1);
+  addEventListener('resize', fit); fit();
+  addEventListener('keydown', (e) => {
+    if (['ArrowRight', 'PageDown', ' ', 'Enter'].includes(e.key)) { e.preventDefault(); next(); }
+    else if (['ArrowLeft', 'PageUp', 'Backspace'].includes(e.key)) { e.preventDefault(); prev(); }
+    else if (e.key === 'Home') show(0); else if (e.key === 'End') show(slides.length - 1);
+    else if (e.key === 'f' || e.key === 'F') toggleFull();
+  });
+  function toggleFull() { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); }
+  document.getElementById('next').onclick = (e) => { e.stopPropagation(); next(); };
+  document.getElementById('prev').onclick = (e) => { e.stopPropagation(); prev(); };
+  document.getElementById('full').onclick = (e) => { e.stopPropagation(); toggleFull(); };
+  let tx = null, ty = null, moved = false;
+  addEventListener('touchstart', (e) => { tx = e.touches[0].clientX; ty = e.touches[0].clientY; moved = false; }, { passive: true });
+  addEventListener('touchend', (e) => {
+    if (tx === null) return;
+    const dx = e.changedTouches[0].clientX - tx, dy = e.changedTouches[0].clientY - ty;
+    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) { moved = true; dx < 0 ? next() : prev(); }
+    tx = null;
+  });
+  addEventListener('click', (e) => { if (moved || e.target.closest('#ui')) return; (e.clientX < innerWidth / 3) ? prev() : next(); });
+  let idle; const wake = () => { ui.classList.remove('idle'); clearTimeout(idle); idle = setTimeout(() => ui.classList.add('idle'), 2500); };
+  addEventListener('mousemove', wake); addEventListener('touchstart', wake, { passive: true }); wake();
+  setTimeout(() => { const h = document.getElementById('hint'); h.style.opacity = 0; }, 4000);
+  const start = parseInt(location.hash.slice(1), 10);
+  slides[0].classList.add('active');
+  show(Number.isFinite(start) ? start - 1 : 0);
+})();
+</script>
+</body>
+</html>
